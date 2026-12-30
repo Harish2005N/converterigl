@@ -5,7 +5,8 @@ async function check(res) {
   throw new Error(Array.isArray(detail) ? detail.map(d => `${d.loc.at(-1)}: ${d.msg}`).join(', ')
     : detail || 'Server unavailable. Check that the backend is running.')
 }
-const call = (url, options) => fetch(url, options).catch(() => { throw new Error('Cannot reach the server.') }).then(check)
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+const call = (url, options) => fetch(`${API_BASE}${url}`, options).catch(() => { throw new Error('Cannot reach the server.') }).then(check)
 
 export const health = () => call('/api/health').then(r => r.json())
 
