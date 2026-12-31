@@ -23,3 +23,16 @@ export async function processImages(mode, files, settings, batch) {
   for (const r of results) if (r.file_id) r.url = await grab(r.file_id)
   return { results, zip: batch ? await grab(data.zip_id) : null }
 }
+
+export async function convertDocumentServer(endpoint, file) {
+  const form = new FormData()
+  form.append('file', file)
+  const data = await call(`/api/${endpoint}`, { method: 'POST', body: form }).then(r => r.json())
+  const url = await grab(data.file_id)
+  return {
+    url,
+    filename: data.filename,
+    originalSize: data.original_size || file.size,
+    processedSize: data.processed_size || 0,
+  }
+}

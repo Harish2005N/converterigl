@@ -1,4 +1,5 @@
-import io, zipfile
+import io, os, shutil, subprocess, tempfile, zipfile
+from pathlib import Path
 from typing import List, Literal, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
@@ -56,6 +57,63 @@ def convert(file: UploadFile = File(...), o: Options = Depends()):
     if o.output_format == "keep":
         raise HTTPException(422, "Choose an output format.")
     return single(file, "convert", o)
+
+@router.post("/pdf-to-word")
+def pdf_to_word(file: UploadFile = File(...)):
+    data = file.file.read(config.MAX_UPLOAD + 1)
+    if len(data) > config.MAX_UPLOAD:
+        raise HTTPException(413, "File is too large.")
+    stem = storage.safe_stem(file.filename or "document")
+    with tempfile.TemporaryDirectory() as tmp:
+        in_path = Path(tmp) / f"{stem}.pdf"
+        out_path = Path(tmp) / f"{stem}.docx"
+        in_path.write_bytes(data)
+        try:
+            from pdf2docx import Converter
+            cv = Converter(str(in_path))
+            cv.convert(str(out_path))
+            cv.close()
+        except Exception as e:
+            raise HTTPException(400, f"PDF to Word conversion failed: {e}")
+        out_bytes = out_path.read_bytes()
+    file_id = storage.save(out_bytes, f"{stem}.docx")
+    return {
+        "file_id": file_id,
+        "filename": f"{stem}.docx",
+        "original_size": len(data),
+        "processed_size": len(out_bytes),
+    }
+
+@router.post("/pptx-to-pdf")
+def pptx_to_pdf(file: UploadFile = File(...)):
+    data = file.file.read(config.MAX_UPLOAD + 1)
+    if len(data) > config.MAX_UPLOAD:
+        raise HTTPException(413, "File is too large.")
+    soffice = shutil.which("soffice") or shutil.which("libreoffice")
+    if not soffice:
+        raise HTTPException(501, "LibreOffice is not installed on this server. Deploy backend with Docker.")
+    stem = storage.safe_stem(file.filename or "presentation")
+    ext = Path(file.filename or "").suffix.lower() or ".pptx"
+    with tempfile.TemporaryDirectory() as tmp:
+        in_path = Path(tmp) / f"{stem}{ext}"
+        in_path.write_bytes(data)
+        proc = subprocess.run(
+            [soffice, "--headless", "--convert-to", "pdf", "--outdir", tmp, str(in_path)],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        out_path = Path(tmp) / f"{stem}.pdf"
+        if proc.returncode != 0 or not out_path.exists():
+            raise HTTPException(400, f"PowerPoint conversion failed: {proc.stderr or proc.stdout}")
+        out_bytes = out_path.read_bytes()
+    file_id = storage.save(out_bytes, f"{stem}.pdf")
+    return {
+        "file_id": file_id,
+        "filename": f"{stem}.pdf",
+        "original_size": len(data),
+        "processed_size": len(out_bytes),
+    }
 
 @router.post("/batch-process")
 def batch(files: List[UploadFile] = File(...),

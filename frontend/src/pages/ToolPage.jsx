@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AlertTriangle, ArrowLeft, Loader2, Play, RotateCw, Trash2 } from 'lucide-react'
 import FileUploader from '../components/FileUploader'
 import ResultCard from '../components/ResultCard'
-import { processImages } from '../services/api'
+import { convertDocumentServer, processImages } from '../services/api'
 import {
   addImagesToPdf,
   addPageNumbers,
@@ -215,6 +215,12 @@ export default function ToolPage({ tool, initialFiles = [], navigate, toast }) {
           break
         case 'excel-to-pdf':
           res = await excelToPdf(files[0])
+          break
+        case 'powerpoint-to-pdf':
+          res = await convertDocumentServer('pptx-to-pdf', files[0])
+          break
+        case 'pdf-to-word':
+          res = await convertDocumentServer('pdf-to-word', files[0])
           break
         default:
           throw new Error(tool.serverRequiredNote || 'This tool requires a dedicated backend service.')
