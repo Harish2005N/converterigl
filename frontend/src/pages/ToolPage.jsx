@@ -200,7 +200,7 @@ export default function ToolPage({ tool, initialFiles = [], navigate, toast }) {
           res = await convertImageClient(files[0], imgFormat)
           break
         case 'image-enhancer': {
-          const data = await processImages('enhance', files, { sharpen: 1.2, denoise: 1, contrast: 1.05 }, files.length > 1)
+          const data = await processImages('enhance', files, { sharpness: 35, denoise: 20, contrast: 15, auto: true }, files.length > 1)
           const first = data.results[0]
           res = {
             url: data.zip || first.url,
